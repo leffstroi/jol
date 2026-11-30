@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://overpass-api.de https://overpass.kumi.systems https://uweztfmeuyvfkdnltxcr.supabase.co; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="theme-color" content="#f4ecdc">
+<title>Жол — карта доступного Бишкека</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Golos+Text:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">К содержимому</a>
+
+<header class="top">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div><b>Жол</b><small>карта доступного Бишкека</small></div>
+  </div>
+  <button class="btn ghost" id="btn-profile" type="button">Я: <span id="profile-label">—</span></button>
+</header>
+<div class="stripe" aria-hidden="true"></div>
+
+<main id="main">
+  <section id="view-map" class="view">
+    <div id="map" role="application" aria-label="Карта Бишкека с барьерами"></div>
+    <div class="crosshair" id="crosshair" hidden aria-hidden="true"></div>
+
+    <div class="fabs">
+      <button class="fab" id="btn-locate" type="button" aria-label="Показать, где я">◎</button>
+      <button class="fab accent" id="btn-report" type="button" aria-label="Сообщить о барьере">＋</button>
+    </div>
+    <button class="btn here" id="btn-here" type="button" hidden>Искать барьеры здесь</button>
+
+    <div class="pickbar" id="pickbar" hidden>
+      <span>Наведите перекрестие на нужное место</span>
+      <button class="btn primary" id="pick-ok" type="button">Готово</button>
+      <button class="btn" id="pick-cancel" type="button">Отмена</button>
+    </div>
+
+    <aside class="sheet" id="sheet" aria-label="Барьеры рядом">
+      <button class="sheet-handle" id="sheet-handle" type="button" aria-expanded="true">
+        <span aria-hidden="true"></span><b id="sheet-title">Рядом</b>
+      </button>
+      <div class="radii" id="radii" role="group" aria-label="Радиус поиска"></div>
+      <p class="status" id="status" role="status"></p>
+      <ul class="list" id="list"></ul>
+    </aside>
+  </section>
+
+  <section id="view-guide" class="view page" hidden>
+    <h2>Разделы</h2>
+    <p>Видео и полезные советы по каждому виду ограничений появятся в части 3.</p>
+  </section>
+
+  <section id="view-parents" class="view page" hidden>
+    <h2>Родителям</h2>
+    <p>ИИ-чат с фото и документами появится в части 3.</p>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist" aria-label="Разделы сайта">
+  <button role="tab" id="tab-map" data-view="map" aria-selected="true" type="button">Карта</button>
+  <button role="tab" id="tab-guide" data-view="guide" aria-selected="false" type="button">Разделы</button>
+  <button role="tab" id="tab-parents" data-view="parents" aria-selected="false" type="button">Родителям</button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlg-welcome">
+  <h2>Привет! Я Баатыр</h2>
+  <p>Я помогу понять, где в Бишкеке можно пройти, а где мешают ступеньки, бордюры и переходы без плитки.</p>
+  <p><b>Зачем нужна геолокация.</b> Чтобы показать барьеры рядом с вами. Ваше место не отправляется на наш сервер.</p>
+  <p><b>Кто вы?</b> От этого зависит, что считать препятствием.</p>
+  <div class="choices" id="welcome-profiles"></div>
+  <div class="row">
+    <button class="btn primary" id="welcome-voice" type="button">Начать с голосом Баатыра</button>
+    <button class="btn" id="welcome-silent" type="button">Без голоса</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-profile">
+  <h2>Кто вы?</h2>
+  <div class="choices" id="profile-choices"></div>
+  <div class="row"><button class="btn" id="profile-close" type="button">Закрыть</button></div>
+</dialog>
+
+<dialog id="dlg-detail">
+  <div id="detail-body"></div>
+  <div class="row" id="detail-actions"></div>
+</dialog>
+
+<dialog id="dlg-report">
+  <form id="report-form" method="dialog">
+    <h2>Сообщить о барьере</h2>
+    <fieldset>
+      <legend>Что случилось?</legend>
+      <div class="choices small" id="report-types"></div>
+    </fieldset>
+    <label class="field">Коротко опишите (по желанию)
+      <textarea id="report-text" maxlength="300" rows="3" placeholder="Например: у входа в аптеку три ступеньки, пандуса нет"></textarea>
+    </label>
+    <label class="field">Фото (по желанию, остаётся на вашем телефоне)
+      <input type="file" id="report-photo" accept="image/*">
+    </label>
+    <p class="field" id="report-loc-label"></p>
+    <div class="row">
+      <button class="btn" id="report-me" type="button">Моя позиция</button>
+      <button class="btn" id="report-pick" type="button">Выбрать на карте</button>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="report-send" type="submit">Отправить</button>
+      <button class="btn" id="report-cancel" type="button">Отмена</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="baatyr-root"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
